@@ -1,0 +1,29 @@
+# =============================================================================
+# ConfigMap - Configurações da Aplicação
+# =============================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: pedidos-veloz
+  labels:
+    app.kubernetes.io/part-of: pedidos-veloz-platform
+data:
+  NODE_ENV: "production"
+  LOG_LEVEL: "info"
+  
+  # URLs dos serviços internos
+  PEDIDOS_SERVICE_URL: "http://pedidos-service:3001"
+  PAGAMENTOS_SERVICE_URL: "http://pagamentos-service:3002"
+  ESTOQUE_SERVICE_URL: "http://estoque-service:3003"
+  
+  # RabbitMQ
+  RABBITMQ_URL: "amqp://rabbitmq:5672"
+  
+  # Observabilidade
+  JAEGER_ENDPOINT: "http://jaeger:14268/api/traces"
+  
+  # Database host (senha via Secret)
+  DATABASE_HOST: "postgres"
+  DATABASE_PORT: "5432"
+  DATABASE_NAME: "pedidos_db"

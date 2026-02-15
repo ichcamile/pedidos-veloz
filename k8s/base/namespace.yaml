@@ -1,0 +1,10 @@
+# =============================================================================
+# Namespace - Pedidos Veloz
+# =============================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pedidos-veloz
+  labels:
+    app.kubernetes.io/name: pedidos-veloz
+    app.kubernetes.io/part-of: pedidos-veloz-platform

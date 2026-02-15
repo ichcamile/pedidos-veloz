@@ -1,0 +1,17 @@
+# =============================================================================
+# Grafana - Provisioning de Dashboards
+# =============================================================================
+
+apiVersion: 1
+
+providers:
+  - name: 'Pedidos Veloz Dashboards'
+    orgId: 1
+    folder: 'Pedidos Veloz'
+    folderUid: 'pedidos-veloz'
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/provisioning/dashboards/json

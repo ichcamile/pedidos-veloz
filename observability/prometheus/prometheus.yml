@@ -1,0 +1,59 @@
+# =============================================================================
+# Prometheus - Configuração de scraping de métricas
+# =============================================================================
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'pedidos-veloz-local'
+    env: 'development'
+
+# Alertmanager configuration (opcional)
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+
+# Rule files
+rule_files: []
+
+# Scrape configurations
+scrape_configs:
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # API Gateway
+  - job_name: 'api-gateway'
+    static_configs:
+      - targets: ['api-gateway:3000']
+    metrics_path: /metrics
+    scrape_interval: 10s
+
+  # Serviço de Pedidos
+  - job_name: 'pedidos'
+    static_configs:
+      - targets: ['pedidos:3001']
+    metrics_path: /metrics
+    scrape_interval: 10s
+
+  # Serviço de Pagamentos
+  - job_name: 'pagamentos'
+    static_configs:
+      - targets: ['pagamentos:3002']
+    metrics_path: /metrics
+    scrape_interval: 10s
+
+  # Serviço de Estoque
+  - job_name: 'estoque'
+    static_configs:
+      - targets: ['estoque:3003']
+    metrics_path: /metrics
+    scrape_interval: 10s
+
+  # Docker containers (via cAdvisor se disponível)
+  # - job_name: 'cadvisor'
+  #   static_configs:
+  #     - targets: ['cadvisor:8080']

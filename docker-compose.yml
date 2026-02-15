@@ -1,0 +1,269 @@
+version: '3.8'
+
+# =============================================================================
+# Pedidos Veloz - Docker Compose para Ambiente Local
+# =============================================================================
+# Este arquivo configura todos os microsserviços e infraestrutura necessários
+# para rodar a aplicação localmente com um único comando: docker-compose up -d
+# =============================================================================
+
+services:
+  # ===========================================================================
+  # API Gateway - Ponto de entrada da aplicação
+  # ===========================================================================
+  api-gateway:
+    build:
+      context: ./services/api-gateway
+      dockerfile: Dockerfile
+    container_name: api-gateway
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - PORT=3000
+      - PEDIDOS_SERVICE_URL=http://pedidos:3001
+      - PAGAMENTOS_SERVICE_URL=http://pagamentos:3002
+      - ESTOQUE_SERVICE_URL=http://estoque:3003
+      - LOG_LEVEL=debug
+      - JAEGER_ENDPOINT=http://jaeger:14268/api/traces
+    depends_on:
+      - pedidos
+      - pagamentos
+      - estoque
+      - jaeger
+    networks:
+      - pedidos-veloz-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  # ===========================================================================
+  # Serviço de Pedidos - Criação e consulta de pedidos
+  # ===========================================================================
+  pedidos:
+    build:
+      context: ./services/pedidos
+      dockerfile: Dockerfile
+    container_name: pedidos-service
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=development
+      - PORT=3001
+      - DATABASE_URL=postgresql://pedidos_user:pedidos_pass@postgres:5432/pedidos_db
+      - RABBITMQ_URL=amqp://rabbitmq:5672
+      - LOG_LEVEL=debug
+      - JAEGER_ENDPOINT=http://jaeger:14268/api/traces
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - pedidos-veloz-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  # ===========================================================================
+  # Serviço de Pagamentos - Processamento de pagamentos
+  # ===========================================================================
+  pagamentos:
+    build:
+      context: ./services/pagamentos
+      dockerfile: Dockerfile
+    container_name: pagamentos-service
+    ports:
+      - "3002:3002"
+    environment:
+      - NODE_ENV=development
+      - PORT=3002
+      - DATABASE_URL=postgresql://pedidos_user:pedidos_pass@postgres:5432/pedidos_db
+      - RABBITMQ_URL=amqp://rabbitmq:5672
+      - LOG_LEVEL=debug
+      - JAEGER_ENDPOINT=http://jaeger:14268/api/traces
+      # Credenciais do gateway de pagamento (simulado)
+      - PAYMENT_GATEWAY_URL=https://api.sandbox.pagamento.com
+      - PAYMENT_GATEWAY_KEY=sk_test_sandbox_key
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - pedidos-veloz-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  # ===========================================================================
+  # Serviço de Estoque - Gestão de inventário
+  # ===========================================================================
+  estoque:
+    build:
+      context: ./services/estoque
+      dockerfile: Dockerfile
+    container_name: estoque-service
+    ports:
+      - "3003:3003"
+    environment:
+      - NODE_ENV=development
+      - PORT=3003
+      - DATABASE_URL=postgresql://pedidos_user:pedidos_pass@postgres:5432/pedidos_db
+      - RABBITMQ_URL=amqp://rabbitmq:5672
+      - LOG_LEVEL=debug
+      - JAEGER_ENDPOINT=http://jaeger:14268/api/traces
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - pedidos-veloz-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3003/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  # ===========================================================================
+  # PostgreSQL - Banco de dados relacional
+  # ===========================================================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres-db
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=pedidos_user
+      - POSTGRES_PASSWORD=pedidos_pass
+      - POSTGRES_DB=pedidos_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    networks:
+      - pedidos-veloz-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pedidos_user -d pedidos_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  # ===========================================================================
+  # RabbitMQ - Mensageria para eventos
+  # ===========================================================================
+  rabbitmq:
+    image: rabbitmq:3.12-management-alpine
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"   # AMQP
+      - "15672:15672" # Management UI
+    environment:
+      - RABBITMQ_DEFAULT_USER=guest
+      - RABBITMQ_DEFAULT_PASS=guest
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - pedidos-veloz-network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  # ===========================================================================
+  # Stack de Observabilidade
+  # ===========================================================================
+  
+  # Prometheus - Coleta de métricas
+  prometheus:
+    image: prom/prometheus:v2.48.0
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.enable-lifecycle'
+    networks:
+      - pedidos-veloz-network
+    restart: unless-stopped
+
+  # Grafana - Visualização de métricas
+  grafana:
+    image: grafana/grafana:10.2.2
+    container_name: grafana
+    ports:
+      - "3030:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus
+    networks:
+      - pedidos-veloz-network
+    restart: unless-stopped
+
+  # Jaeger - Tracing distribuído
+  jaeger:
+    image: jaegertracing/all-in-one:1.52
+    container_name: jaeger
+    ports:
+      - "5775:5775/udp"
+      - "6831:6831/udp"
+      - "6832:6832/udp"
+      - "5778:5778"
+      - "16686:16686"  # UI
+      - "14268:14268"  # Collector HTTP
+      - "14250:14250"  # Collector gRPC
+    environment:
+      - COLLECTOR_ZIPKIN_HOST_PORT=:9411
+    networks:
+      - pedidos-veloz-network
+    restart: unless-stopped
+
+# =============================================================================
+# Networks
+# =============================================================================
+networks:
+  pedidos-veloz-network:
+    driver: bridge
+    name: pedidos-veloz-network
+
+# =============================================================================
+# Volumes
+# =============================================================================
+volumes:
+  postgres_data:
+    name: pedidos-veloz-postgres
+  rabbitmq_data:
+    name: pedidos-veloz-rabbitmq
+  prometheus_data:
+    name: pedidos-veloz-prometheus
+  grafana_data:
+    name: pedidos-veloz-grafana

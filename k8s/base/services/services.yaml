@@ -1,0 +1,119 @@
+# =============================================================================
+# Services - Kubernetes
+# =============================================================================
+---
+# API Gateway Service (LoadBalancer para acesso externo)
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  namespace: pedidos-veloz
+  labels:
+    app: api-gateway
+    app.kubernetes.io/name: api-gateway
+spec:
+  type: LoadBalancer
+  selector:
+    app: api-gateway
+  ports:
+    - name: http
+      port: 80
+      targetPort: 3000
+      protocol: TCP
+---
+# Serviço de Pedidos (ClusterIP - interno)
+apiVersion: v1
+kind: Service
+metadata:
+  name: pedidos-service
+  namespace: pedidos-veloz
+  labels:
+    app: pedidos
+    app.kubernetes.io/name: pedidos
+spec:
+  type: ClusterIP
+  selector:
+    app: pedidos
+  ports:
+    - name: http
+      port: 3001
+      targetPort: 3001
+      protocol: TCP
+---
+# Serviço de Pagamentos (ClusterIP - interno)
+apiVersion: v1
+kind: Service
+metadata:
+  name: pagamentos-service
+  namespace: pedidos-veloz
+  labels:
+    app: pagamentos
+    app.kubernetes.io/name: pagamentos
+spec:
+  type: ClusterIP
+  selector:
+    app: pagamentos
+  ports:
+    - name: http
+      port: 3002
+      targetPort: 3002
+      protocol: TCP
+---
+# Serviço de Estoque (ClusterIP - interno)
+apiVersion: v1
+kind: Service
+metadata:
+  name: estoque-service
+  namespace: pedidos-veloz
+  labels:
+    app: estoque
+    app.kubernetes.io/name: estoque
+spec:
+  type: ClusterIP
+  selector:
+    app: estoque
+  ports:
+    - name: http
+      port: 3003
+      targetPort: 3003
+      protocol: TCP
+---
+# PostgreSQL Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: pedidos-veloz
+  labels:
+    app: postgres
+spec:
+  type: ClusterIP
+  selector:
+    app: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+      protocol: TCP
+---
+# RabbitMQ Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  namespace: pedidos-veloz
+  labels:
+    app: rabbitmq
+spec:
+  type: ClusterIP
+  selector:
+    app: rabbitmq
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: 5672
+      protocol: TCP
+    - name: management
+      port: 15672
+      targetPort: 15672
+      protocol: TCP
