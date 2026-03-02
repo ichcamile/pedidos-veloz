@@ -1,6 +1,7 @@
 # 🚀 Pedidos Veloz - Plataforma de E-commerce em Microsserviços
 
 [![CI/CD Pipeline](https://github.com/ichcamile/pedidos-veloz/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/ichcamile/pedidos-veloz/actions)
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 ## 📋 Sumário
